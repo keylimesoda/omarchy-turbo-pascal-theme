@@ -1,5 +1,35 @@
 # Changes
 
+## 3.0.0
+
+Native Hyprland border lifecycle refactor and full Omarchy 4.6 bar-widget coverage.
+
+- Refactor double window borders to work natively through `hyprland.lua` instead
+  of rewriting `~/.local/state/omarchy/current/theme/hyprland.lua` or tracking
+  session ownership:
+  - Inline focus fades, inactive dimming, and square `pop` window rules directly
+    into `hyprland.lua` (removing `extras/borders/focus.lua`, `focus.conf`, and
+    legacy `0.52`/`0.53` `.conf` rewriting).
+  - Patch `borders-plus-plus` so `add_borders` defaults to `0` and recomputes
+    window decoration extents dynamically on `config.reloaded`; switching to any
+    other theme cleanly drops back to `0px` with zero border or gap, while
+    `hl.plugin.load()` handles startup loading natively.
+  - Keep live GTK3 `gsettings` switching and reversible GTK4 CSS imports on theme
+    changes; explicit removal (`./uninstall.sh`) still unloads only our owned
+    plugin.
+- Add DOS-styled clones for all five remaining native Omarchy 4.6 bar-widget
+  panels (`elsewhen`, `mv7plus`, `tailscale`, `camera`, `dropbox`) — 15
+  supported stock widgets total — only activated for widgets already on the
+  user's bar.
+- Add `scripts/rebase-plugins.py` to reproducibly rebase all 15 bundled widget
+  clones from `/usr/share/omarchy/shell/plugins/` and validate manifests.
+
+Validation: 129 unit tests, bash syntax checks, `git diff --check`, and
+`omarchy-plugin-validate` on all 16 bundled plugins passed on Omarchy 4.6.0-1
+and Hyprland 0.57.2, x86_64, along with live verification of all active widgets
+(including `elsewhen` and `mv7plus`), pixel-identical double borders, and full
+`tokyo-night` ↔ `turbo-pascal` theme switching.
+
 ## 2.1.0
 
 Update companion extras for Omarchy 4.6 and Hyprland 0.57.

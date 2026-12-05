@@ -1,5 +1,5 @@
 diff --git i/borders-plus-plus/borderDeco.cpp w/borders-plus-plus/borderDeco.cpp
-index 6e85375..b95429e 100644
+index 6e85375..92e2d4e 100644
 --- i/borders-plus-plus/borderDeco.cpp
 +++ w/borders-plus-plus/borderDeco.cpp
 @@ -5,6 +5,7 @@
@@ -10,10 +10,41 @@ index 6e85375..b95429e 100644
  #include <hyprland/src/render/Renderer.hpp>
  #include <hyprutils/memory/Casts.hpp>
  using namespace Hyprutils::Memory;
-@@ -75,6 +76,8 @@ void CBordersPlusPlus::draw(Render::CRenderContext& ctx, PHLMONITOR pMonitor, fl
+@@ -34,19 +35,19 @@ SDecorationPositioningInfo CBordersPlusPlus::getPositioningInfo() {
+     info.priority = 9990;
+     info.edges    = DECORATION_EDGE_BOTTOM | DECORATION_EDGE_LEFT | DECORATION_EDGE_RIGHT | DECORATION_EDGE_TOP;
+ 
+-    if (m_fLastThickness == 0) {
+-        double size = 0;
++    static auto PBORDERSIZE = CConfigValue<Config::INTEGER>("general:border_size");
++    double      size        = 0;
+ 
++    if (PWINDOW && PWINDOW->m_ruleApplicator->decorate().valueOrDefault()) {
+         for (size_t i = 0; i < borderCount(); ++i) {
+-            size += vars.borderSizes[i]->value();
++            const int THISBORDERSIZE = vars.borderSizes[i]->value() == -1 ? *PBORDERSIZE : vars.borderSizes[i]->value();
++            size += std::max(0, THISBORDERSIZE);
+         }
++    }
+ 
+-        info.desiredExtents = {{size, size}, {size, size}};
+-        m_fLastThickness    = size;
+-    } else if (!PWINDOW->m_ruleApplicator->decorate().valueOrDefault()) {
+-        info.desiredExtents = {{0, 0}, {0, 0}};
+-    } else
+-        info.desiredExtents = {{m_fLastThickness, m_fLastThickness}, {m_fLastThickness, m_fLastThickness}};
++    m_fLastThickness    = size;
++    m_seExtents         = {{size, size}, {size, size}};
++    info.desiredExtents = m_seExtents;
+ 
+     return info;
+ }
+@@ -75,6 +76,10 @@ void CBordersPlusPlus::draw(Render::CRenderContext& ctx, PHLMONITOR pMonitor, fl
  
      if (!PWINDOW->m_ruleApplicator->decorate().valueOrDefault())
          return;
++    if (borderCount() < 1)
++        return;
 +    if (vars.activeOnly->value() && Desktop::focusState()->window() != PWINDOW)
 +        return;
  
@@ -32,20 +63,26 @@ index 8c2c707..d238fc7 100644
      std::array<SP<Config::Values::CIntValue>, 9>   borderSizes;
  };
 diff --git i/borders-plus-plus/main.cpp w/borders-plus-plus/main.cpp
-index 9f17628..e89444e 100644
+index 9f17628..21ae12c 100644
 --- i/borders-plus-plus/main.cpp
 +++ w/borders-plus-plus/main.cpp
-@@ -8,6 +8,7 @@
+@@ -8,8 +8,10 @@
  #include <hyprland/src/desktop/view/window/Window.hpp>
  #include <hyprland/src/desktop/view/window/WindowPresentation.hpp>
  #include <hyprland/src/desktop/state/WindowState.hpp>
 +#include <hyprland/src/desktop/state/FocusState.hpp>
  #include <hyprland/src/config/ConfigManager.hpp>
  #include <hyprland/src/render/Renderer.hpp>
++#include <hyprland/src/render/decorations/DecorationPositioner.hpp>
  #include <hyprland/src/event/EventBus.hpp>
-@@ -42,9 +43,11 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
+ 
+ #include "borderDeco.hpp"
+@@ -40,11 +42,13 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
+     }
+ 
      vars.addBorders =
-         makeShared<Config::Values::CIntValue>("plugin:borders-plus-plus:add_borders", "How many extra borders to draw", 1, Config::Values::SIntValueOptions{.min = 0, .max = 9});
+-        makeShared<Config::Values::CIntValue>("plugin:borders-plus-plus:add_borders", "How many extra borders to draw", 1, Config::Values::SIntValueOptions{.min = 0, .max = 9});
++        makeShared<Config::Values::CIntValue>("plugin:borders-plus-plus:add_borders", "How many extra borders to draw", 0, Config::Values::SIntValueOptions{.min = 0, .max = 9});
      vars.naturalRounding = makeShared<Config::Values::CBoolValue>("plugin:borders-plus-plus:natural_rounding", "Use the window's original rounding", true);
 +    vars.activeOnly = makeShared<Config::Values::CBoolValue>("plugin:borders-plus-plus:active_only", "Draw extra borders only on the focused window", false);
  
@@ -55,7 +92,7 @@ index 9f17628..e89444e 100644
  
      static std::array<std::string, 9> borderColorNames;
      static std::array<std::string, 9> borderSizeNames;
-@@ -63,6 +66,18 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
+@@ -63,6 +67,30 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
      HyprlandAPI::reloadConfig();
  
      static auto P = Event::bus()->m_events.window.open.listen([&](PHLWINDOW w) { onNewWindow(w); });
@@ -68,6 +105,18 @@ index 9f17628..e89444e 100644
 +            for (const auto& decoration : window->presentation().decorations()) {
 +                if (decoration->getDisplayName() == "Borders++")
 +                    decoration->damageEntire();
++            }
++        }
++    });
++    static auto C = Event::bus()->m_events.config.reloaded.listen([]() {
++        for (const auto& window : Desktop::windowState()->windows()) {
++            if (!validMapped(window) || window->isHidden())
++                continue;
++            for (const auto& decoration : window->presentation().decorations()) {
++                if (decoration->getDisplayName() == "Borders++") {
++                    g_pDecorationPositioner->repositionDeco(decoration.get());
++                    decoration->damageEntire();
++                }
 +            }
 +        }
 +    });

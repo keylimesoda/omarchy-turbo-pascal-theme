@@ -5,7 +5,7 @@ inspired by Turbo Pascal's DOS IDE.
 
 ![Turbo Pascal theme with terminals, a browser and a gray battery panel](docs/in-use.png)
 
-Version **2.1.0** · [Changes](CHANGELOG.md)
+Version **3.0.0** · [Changes](CHANGELOG.md)
 
 ## Install
 
@@ -62,7 +62,8 @@ Your selected bar, widget positions, options and unrelated plugins are kept.
 Existing custom widgets are kept too; the automatic setup only styles supported
 stock widgets. Missing widget icons aren't added. The menu can be styled without
 adding its icon. The widget clones use the next theme's colors when you switch
-away, while the GTK styles and our window-border plugin are deactivated.
+away, the window-border plugin drops back to `0` borders automatically, and the
+GTK styles are restored.
 
 ![Microsoft Edge using gray GTK chrome and a green menu selection](docs/edge-gtk.png)
 
@@ -118,10 +119,10 @@ when their missing prerequisites become available.
 
 The border plugin is built locally from the official
 [borders-plus-plus](https://github.com/hyprwm/hyprland-plugins/tree/v0.57.0/borders-plus-plus)
-source, with our focused-window patch. The 0.57 source is pinned to commit
-`d2427d4d15b36df40468f5a58bbd67cdba19835d`. Compositor and header/dependency ABI
-checks stay enabled; no precompiled plugin is shipped. Unsupported upgrades can
-skip borders while the other styling remains available.
+source, with our focused-window and zero-default extents patch. The 0.57 source
+is pinned to commit `d2427d4d15b36df40468f5a58bbd67cdba19835d`. Compositor and
+header/dependency ABI checks stay enabled; no precompiled plugin is shipped.
+Unsupported upgrades can skip borders while the other styling remains available.
 
 ## Files and backups
 
@@ -146,6 +147,7 @@ supported shell; they don't automatically absorb upstream widget changes.
 omabox run -- python3 -B -m unittest discover -s tests -v
 bash -n install.sh uninstall.sh extras/borders/apply-borders \
   extras/borders/turbo-pascal-borders
+python3 -B scripts/rebase-plugins.py
 ```
 
 The suite includes temporary-home lifecycle fixtures and native GTK rendering

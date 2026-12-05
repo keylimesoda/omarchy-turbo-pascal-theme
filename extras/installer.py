@@ -23,6 +23,7 @@ UPSTREAM_COMMIT = "d2427d4d15b36df40468f5a58bbd67cdba19835d"
 MODULES = (
     "menu", "monitor", "audio", "bluetooth", "network",
     "power", "clock", "agents", "weather", "tray",
+    "elsewhen", "mv7plus", "tailscale", "camera", "dropbox",
 )
 
 
@@ -111,7 +112,7 @@ def wait_shell():
 
 class Installer:
     def __init__(self, home=None, package=PACKAGE, allow_untested=False,
-                 skip_widgets=False, skip_borders=False, skip_focus=False, skip_gtk=False,
+                 skip_widgets=False, skip_borders=False, skip_gtk=False,
                  skip_gtk4=False, confirm=None, automatic=False):
         self.automatic = automatic
         self.home = (home or Path.home()).resolve()
@@ -127,7 +128,6 @@ class Installer:
         self.allow_untested = allow_untested
         self.skip_widgets = skip_widgets
         self.skip_borders = skip_borders
-        self.skip_focus = skip_focus
         self.skip_gtk = skip_gtk
         self.skip_gtk4 = skip_gtk4
         self.gtk_theme = self.home / ".local/share/themes" / GTK_THEME
@@ -203,7 +203,6 @@ class Installer:
             print("Trying an untested version; incompatible extras will be skipped.", file=sys.stderr)
         if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
             raise RuntimeError("Run inside your Hyprland desktop session.")
-        self.focus = not self.skip_focus
         self.borders = not self.skip_borders
         self.gtk = not self.skip_gtk
         self.gtk4 = not self.skip_gtk and not self.skip_gtk4
@@ -233,8 +232,8 @@ class Installer:
                 self.skip("GTK4/libadwaita styling", str(error))
         errors = run("hyprctl", "configerrors", capture=True)
         if errors:
-            self.focus = self.borders = False
-            self.skip("native effects", f"fix existing config errors first: {errors}")
+            self.borders = False
+            self.skip("double borders", f"fix existing config errors first: {errors}")
         if self.borders:
             try:
                 plugins = read_json_text(run("hyprctl", "plugins", "list", "-j", capture=True))
@@ -353,7 +352,7 @@ class Installer:
         self.preflight(check)
         if check:
             print(f"Available: {len(self.modules)} widget enhancements; "
-                  f"focus effects={self.focus}; border build candidate={self.borders}; "
+                  f"border build candidate={self.borders}; "
                   f"GTK3 styling={self.gtk}; GTK4 styling={self.gtk4}. Nothing changed.")
             return
         if self.state_dir.exists():
@@ -370,14 +369,13 @@ class Installer:
             data_record = self.snapshot(self.data, runtime=True)
             self.data.mkdir(parents=True)
             shutil.copy2(self.package / "extras/borders/apply-borders", self.data)
-            shutil.copy2(self.package / "extras/borders/focus.lua", self.data / "hyprland.lua")
-            for name in ("runtime.py", "focus.conf", "client-hash.cpp"):
+            for name in ("runtime.py", "client-hash.cpp"):
                 shutil.copy2(self.package / "extras/borders" / name, self.data)
             shutil.copy2(self.package / "extras/gtk/gtk.py", self.data)
             if self.gtk4:
                 shutil.copy2(self.package / "extras/gtk/gtk4.css", self.data)
             write_json(self.data / "features.json", {
-                "focus": self.focus, "borders": self.borders, "gtk": self.gtk, "gtk4": self.gtk4})
+                "borders": self.borders, "gtk": self.gtk, "gtk4": self.gtk4})
             self.finish_record(data_record)
             if self.borders:
                 try:
@@ -387,7 +385,7 @@ class Installer:
                     self.skip("double borders", f"build unavailable or incompatible: {error}")
                 finally:
                     write_json(self.data / "features.json", {
-                        "focus": self.focus, "borders": self.borders,
+                        "borders": self.borders,
                         "gtk": self.gtk, "gtk4": self.gtk4})
                     self.finish_record(data_record)
             if self.gtk:
@@ -656,13 +654,12 @@ def main():
     parser.add_argument("--allow-untested", action="store_true", help="Try extras on an untested version; ABI checks stay enabled")
     parser.add_argument("--skip-widgets", action="store_true", help="Keep existing widgets")
     parser.add_argument("--skip-borders", action="store_true", help="Do not build the window-border plugin")
-    parser.add_argument("--skip-focus", action="store_true", help="Keep existing opacity, dimming and animations")
     parser.add_argument("--skip-gtk", action="store_true", help="Keep existing GTK application and browser styling")
     parser.add_argument("--skip-gtk4", action="store_true", help="Keep existing GTK4/libadwaita styling")
     args = parser.parse_args()
     try:
         installer = Installer(allow_untested=args.allow_untested, skip_widgets=args.skip_widgets,
-                              skip_borders=args.skip_borders, skip_focus=args.skip_focus,
+                              skip_borders=args.skip_borders,
                               skip_gtk=args.skip_gtk, skip_gtk4=args.skip_gtk4)
         if args.action == "install":
             installer.install(args.check)

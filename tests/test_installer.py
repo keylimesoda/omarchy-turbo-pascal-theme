@@ -88,7 +88,7 @@ class DesktopFixture:
             if features.get("gtk4"):
                 installer.Gtk4Theme(self.instance.home).apply()
             installer.write_json(self.instance.data / "runtime-status.json",
-                                 {"active": ["focus effects"], "skipped": []})
+                                 {"active": ["double borders"], "skipped": []})
         if args[0] == "bash" and args[-1] == "--unload":
             previous = self.instance.data / "gtk-previous.json"
             if previous.is_file():
@@ -186,7 +186,7 @@ class InstallerTests(unittest.TestCase):
 
     def test_install_preserves_wallpaper_license_notices(self):
         self.instance.install()
-        for name in ("runtime.py", "focus.conf", "client-hash.cpp", "apply-borders"):
+        for name in ("runtime.py", "client-hash.cpp", "apply-borders"):
             self.assertEqual((self.instance.data / name).read_bytes(),
                              (ROOT / "extras/borders" / name).read_bytes())
         self.assertEqual((self.instance.data / "gtk.py").read_bytes(),
@@ -289,7 +289,6 @@ class InstallerTests(unittest.TestCase):
         self.desktop.plugins = [{"name": "borders-plus-plus"}]
         self.instance.install()
         self.assertFalse(self.instance.borders)
-        self.assertTrue(self.instance.focus)
         self.assertTrue(self.instance.state["enabled"])
 
     def test_custom_bar_kept_without_a_replacement_prompt(self):
@@ -564,12 +563,11 @@ class InstallerTests(unittest.TestCase):
         self.instance.install()
         self.assertEqual(self.instance.state["border_source"]["tag"], "v0.58.0")
 
-    def test_missing_compiler_does_not_block_focus_or_widgets(self):
+    def test_missing_compiler_does_not_block_widgets(self):
         with patch.object(installer.shutil, "which",
                           side_effect=lambda name: None if name == "g++" else "/bin/fixture"):
             self.instance.install()
         self.assertFalse(self.instance.borders)
-        self.assertTrue(self.instance.focus)
         self.assertTrue(self.instance.state["enabled"])
 
     def test_native_only_install_and_uninstall_needs_no_shell(self):
@@ -761,7 +759,6 @@ class InstallerTests(unittest.TestCase):
                           side_effect=lambda name: None if name == "gsettings" else "/bin/fixture"):
             self.instance.install()
         self.assertFalse(self.instance.gtk)
-        self.assertTrue(self.instance.focus)
         self.assertTrue(self.instance.state["enabled"])
 
     def test_gtk_runtime_marker_and_python_cache_do_not_block_uninstall(self):
@@ -774,12 +771,11 @@ class InstallerTests(unittest.TestCase):
 
     def test_gtk_only_install_and_uninstall_preserve_existing_widgets(self):
         self.instance.skip_widgets = True
-        self.instance.skip_focus = True
         self.instance.skip_borders = True
         original = self.instance.shell.read_bytes()
         self.instance.install()
         self.assertEqual(installer.read_json(self.instance.data / "features.json"),
-                         {"focus": False, "borders": False, "gtk": True, "gtk4": True})
+                         {"borders": False, "gtk": True, "gtk4": True})
         self.assertEqual(self.instance.shell.read_bytes(), original)
         for event in ("theme-set", "post-boot"):
             self.assertTrue((self.instance.config / "hooks" /
@@ -842,7 +838,6 @@ class InstallerTests(unittest.TestCase):
         self.instance.install()
         self.assertFalse(self.instance.gtk4)
         self.assertTrue(self.instance.gtk)
-        self.assertTrue(self.instance.focus)
         self.assertTrue(self.instance.state["enabled"])
 
     def test_gtk4_foreign_import_preserved_without_blocking_other_extras(self):

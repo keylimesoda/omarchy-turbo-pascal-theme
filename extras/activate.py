@@ -56,7 +56,7 @@ def reconcile(home, package=PACKAGE, hook=False, disable=False, enable=False):
         except BlockingIOError:
             return 0
         instance = Installer(home, package=package, automatic=True,
-                             skip_focus=True, confirm=lambda message: False)
+                             confirm=lambda message: False)
         if disable:
             # Suppress Lua bootstrap before any cleanup can reload the compositor.
             disabled.touch()

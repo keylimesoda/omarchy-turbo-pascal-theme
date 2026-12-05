@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply independent, explicitly installed focus and border enhancements."""
+"""Build the native border plugin when needed and toggle GTK styling on theme switches."""
 
 import json
 import os
@@ -14,24 +14,6 @@ from gtk import GtkTheme, Gtk4Theme
 ERRORS = (OSError, ValueError, RuntimeError, subprocess.CalledProcessError)
 PACKAGES = ("pixman-1", "libdrm", "hyprland", "pangocairo",
             "libinput", "libudev", "wayland-server", "xkbcommon")
-BORDER_LUA = """hl.config({
-  general = { border_size = 1 },
-  plugin = { borders_plus_plus = {
-    add_borders = 2, active_only = true, natural_rounding = false,
-    border_size_1 = 1, border_size_2 = 1,
-    col = { border_1 = "rgb(0000aa)", border_2 = "rgb(ffffff)" },
-  }},
-})
-"""
-BORDER_CONF = """general:border_size = 1
-plugin:borders-plus-plus:add_borders = 2
-plugin:borders-plus-plus:active_only = true
-plugin:borders-plus-plus:natural_rounding = false
-plugin:borders-plus-plus:border_size_1 = 1
-plugin:borders-plus-plus:border_size_2 = 1
-plugin:borders-plus-plus:col.border_1 = rgb(0000aa)
-plugin:borders-plus-plus:col.border_2 = rgb(ffffff)
-"""
 
 
 def run(*args):
@@ -49,7 +31,6 @@ class Runtime:
         self.current = self.home / ".local/state/omarchy/current"
         self.source = self.data / "hyprland-plugins/borders-plus-plus"
         self.plugin = self.source / "borders-plus-plus.so"
-        self.marker = self.data / "plugin-session"
         self.session = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
         if not self.session:
             raise RuntimeError("Run inside your Hyprland desktop session.")
@@ -58,8 +39,18 @@ class Runtime:
         return any(item["name"] == "borders-plus-plus"
                    for item in json.loads(run("hyprctl", "plugins", "list", "-j")))
 
-    def owned(self):
-        return self.marker.is_file() and self.marker.read_text().strip() == self.session
+    def ours(self):
+        result = subprocess.run(
+            ("hyprctl", "getoption", "plugin:borders-plus-plus:active_only", "-j"),
+            capture_output=True, text=True,
+        )
+        if result.returncode != 0:
+            return False
+        try:
+            data = json.loads(result.stdout)
+        except ValueError:
+            return False
+        return isinstance(data, dict) and data.get("option") == "plugin:borders-plus-plus:active_only"
 
     def build(self):
         version = json.loads(run("hyprctl", "version", "-j"))
@@ -97,36 +88,6 @@ class Runtime:
         run("make", "-s", "-C", str(self.source))
         (self.data / "build-hash").write_text(header_hash + "\n")
 
-    def load(self):
-        if self.loaded():
-            if not self.owned():
-                raise RuntimeError("Another borders-plus-plus is loaded; preserving it.")
-            return
-        version = json.loads(run("hyprctl", "version", "-j"))
-        built = self.data / "build-hash"
-        abi = built.read_text().strip() if built.is_file() else ""
-        if (not self.plugin.is_file() or not abi
-                or abi.split("_", 1)[0] != version.get("commit")
-                or version.get("abiHash", abi) != abi):
-            self.build()
-        # Record ownership before loading so an interrupted install can unload it.
-        self.marker.write_text(self.session + "\n")
-        reply = run("hyprctl", "plugin", "load", str(self.plugin))
-        if not self.loaded():
-            raise RuntimeError(f"The border plugin did not load: {reply}")
-
-    def unload(self):
-        if self.owned() and self.loaded():
-            reply = run("hyprctl", "plugin", "unload", str(self.plugin))
-            if self.loaded():
-                raise RuntimeError(f"The border plugin did not unload: {reply}")
-        self.marker.unlink(missing_ok=True)
-
-    @staticmethod
-    def strip(text):
-        return re.sub(r"\n(?:--|#) BEGIN TURBO PASCAL EXTRAS\n.*?"
-                      r"(?:--|#) END TURBO PASCAL EXTRAS\n", "", text, flags=re.S)
-
     def reload(self):
         reply = run("hyprctl", "reload")
         if reply and reply.lower() != "ok":
@@ -135,14 +96,52 @@ class Runtime:
         if errors:
             raise RuntimeError(errors)
 
-    def write(self, path, base, content):
-        prefix = "--" if path.suffix == ".lua" else "#"
-        path.write_text(base + (
-            f"\n{prefix} BEGIN TURBO PASCAL EXTRAS\n{content}"
-            f"\n{prefix} END TURBO PASCAL EXTRAS\n" if content else ""))
-        self.reload()
+    def ensure_borders(self):
+        loaded = self.loaded()
+        if loaded and not self.ours():
+            raise RuntimeError("Another borders-plus-plus is loaded; preserving it.")
+        version = json.loads(run("hyprctl", "version", "-j"))
+        built = self.data / "build-hash"
+        abi = built.read_text().strip() if built.is_file() else ""
+        needs_build = (
+            not self.plugin.is_file() or not abi
+            or abi.split("_", 1)[0] != version.get("commit")
+            or version.get("abiHash", abi) != abi
+        )
+        if needs_build:
+            if loaded:
+                self.unload()
+            self.build()
+        if needs_build or not loaded:
+            reply = run("hyprctl", "plugin", "load", str(self.plugin))
+            if not self.loaded() or not self.ours():
+                raise RuntimeError(f"The border plugin did not load: {reply}")
+            errors = run("hyprctl", "configerrors")
+            if errors:
+                raise RuntimeError(errors)
 
-    def remove(self):
+    def unload(self):
+        if self.loaded() and self.ours():
+            reply = run("hyprctl", "plugin", "unload", str(self.plugin))
+            if self.loaded():
+                raise RuntimeError(f"The border plugin did not unload: {reply}")
+
+    @staticmethod
+    def strip_legacy(text):
+        return re.sub(r"\n(?:--|#) BEGIN TURBO PASCAL EXTRAS\n.*?"
+                      r"(?:--|#) END TURBO PASCAL EXTRAS\n", "", text, flags=re.S)
+
+    def cleanup_legacy_overlay(self):
+        for name in ("hyprland.lua", "hyprland.conf"):
+            path = self.current / "theme" / name
+            if path.is_file():
+                original = path.read_text()
+                base = self.strip_legacy(original)
+                if base != original:
+                    path.write_text(base)
+                    self.reload()
+
+    def remove(self, unload_plugin=False):
         gtk_errors = []
         for label, helper in (
             ("GTK3", GtkTheme(self.home)), ("GTK4", Gtk4Theme(self.home))
@@ -151,15 +150,9 @@ class Runtime:
                 helper.remove()
             except ERRORS as error:
                 gtk_errors.append(f"{label}: {error}")
-        for name in ("hyprland.lua", "hyprland.conf"):
-            path = self.current / "theme" / name
-            if path.is_file():
-                original = path.read_text()
-                base = self.strip(original)
-                if base != original:
-                    path.write_text(base)
-                    self.reload()
-        self.unload()
+        self.cleanup_legacy_overlay()
+        if unload_plugin:
+            self.unload()
         if gtk_errors:
             raise RuntimeError("; ".join(gtk_errors))
 
@@ -182,50 +175,14 @@ class Runtime:
                         self.warn(status, f"{label} restoration", restore_error)
                     self.warn(status, label, error)
         if not active:
-            self.remove()
+            self.remove(unload_plugin=False)
             status["dormant"] = True
-        elif features["focus"] or features["borders"]:
-            path = next((self.current / "theme" / name
-                         for name in ("hyprland.lua", "hyprland.conf")
-                         if (self.current / "theme" / name).is_file()), None)
-            if path is None:
-                self.warn(status, "native effects", "No generated Hyprland theme file was found.")
-            else:
-                base, content = self.strip(path.read_text()), ""
-                if features["focus"]:
-                    try:
-                        content = (self.data / ("hyprland.lua" if path.suffix == ".lua"
-                                                else "focus.conf")).read_text()
-                        if path.suffix == ".conf":
-                            version = json.loads(run("hyprctl", "version", "-j"))["version"]
-                            match = re.match(r"v?(\d+)\.(\d+)\.", version)
-                            if not match:
-                                raise RuntimeError(f"Unknown rule syntax for {version}")
-                            if (int(match[1]), int(match[2])) < (0, 53):
-                                for name, rule in (
-                                    ("inactive-opacity", "opacity 0.97 override,"
-                                     "tag:default-opacity,focus:0,fullscreen:0"),
-                                    ("pop-square", "rounding 0,tag:pop"),
-                                ):
-                                    content = re.sub(
-                                        rf"windowrule \{{\s*name = turbo-pascal-{name}\b.*?\}}",
-                                        f"windowrulev2 = {rule}", content, flags=re.S)
-                        self.write(path, base, content)
-                        status["active"].append("focus effects")
-                    except ERRORS as error:
-                        content = ""
-                        self.write(path, base, content)
-                        self.warn(status, "focus effects", error)
-                if features["borders"]:
-                    try:
-                        self.load()
-                        self.write(path, base, content + "\n" +
-                                   (BORDER_LUA if path.suffix == ".lua" else BORDER_CONF))
-                        status["active"].append("double borders")
-                    except ERRORS as error:
-                        self.write(path, base, content)
-                        self.unload()
-                        self.warn(status, "double borders", error)
+        elif features.get("borders"):
+            try:
+                self.ensure_borders()
+                status["active"].append("double borders")
+            except ERRORS as error:
+                self.warn(status, "double borders", error)
         (self.data / "runtime-status.json").write_text(json.dumps(status, indent=2) + "\n")
         if status["skipped"]:
             try:
@@ -247,7 +204,7 @@ def main():
         if sys.argv[1:] == ["--build"]:
             runtime.build()
         elif sys.argv[1:] == ["--unload"]:
-            runtime.remove()
+            runtime.remove(unload_plugin=True)
         else:
             runtime.apply()
     except ERRORS as error:

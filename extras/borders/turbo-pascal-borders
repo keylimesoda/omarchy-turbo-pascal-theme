@@ -8,4 +8,4 @@ if [[ ! -f $disabled && -f $current/extras/activate.py ]] &&
    grep -q '^-- TURBO PASCAL AUTOMATIC EXTRAS$' "$current/hyprland.lua"; then
   exec python3 -B "$current/extras/activate.py" --hook
 fi
-exec bash "$HOME/.local/share/omarchy-turbo-pascal/apply-borders" --unload
+exec bash "$HOME/.local/share/omarchy-turbo-pascal/apply-borders"

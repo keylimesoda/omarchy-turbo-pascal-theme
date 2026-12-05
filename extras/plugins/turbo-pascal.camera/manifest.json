@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "turbo-pascal.camera",
+  "name": "Turbo Pascal Camera",
+  "version": "1.0.0",
+  "author": "Omarchy; Turbo Pascal adaptations by keylimesoda",
+  "license": "MIT",
+  "description": "Live webcam gamma, contrast, and saturation controls that appear only while a tuned camera is active.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "Turbo Pascal Camera",
+    "description": "Live webcam gamma, contrast, and saturation controls while the camera is active.",
+    "category": "Media",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  },
+  "omarchy": {
+    "clonedFrom": "omarchy.camera"
+  }
+}

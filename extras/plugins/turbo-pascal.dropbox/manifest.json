@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "id": "turbo-pascal.dropbox",
+  "name": "Turbo Pascal Dropbox",
+  "version": "1.0.0",
+  "author": "Omarchy; Turbo Pascal adaptations by keylimesoda",
+  "license": "MIT",
+  "description": "Dropbox status, storage usage, login, and recent synced files in the Omarchy bar.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "Turbo Pascal Dropbox",
+    "description": "Log in to Dropbox, view storage usage, and open recent synced files.",
+    "category": "Files",
+    "allowMultiple": false,
+    "defaultSection": "right",
+    "defaults": {
+      "refreshIntervalSec": 60
+    },
+    "schema": [
+      {
+        "key": "refreshIntervalSec",
+        "type": "integer",
+        "label": "Refresh interval (seconds)",
+        "min": 10,
+        "max": 3600,
+        "step": 5,
+        "defaultValue": 60
+      }
+    ]
+  },
+  "omarchy": {
+    "clonedFrom": "omarchy.dropbox"
+  }
+}

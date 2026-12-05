@@ -90,7 +90,7 @@ class ActivationTests(unittest.TestCase):
         self.assertEqual(self.instance.state_file.read_bytes(), before)
         self.reconcile(hook=True)
         self.assertEqual(self.desktop.calls[-1], ("bash", str(self.instance.data / "apply-borders")))
-        self.assertFalse(installer.read_json(self.instance.data / "features.json")["focus"])
+        self.assertNotIn("focus", installer.read_json(self.instance.data / "features.json"))
         self.assertFalse(any(call[:3] == ("omarchy", "theme", "set") for call in self.desktop.calls))
 
     def test_previous_install_migrates_preserving_widget_options(self):
