@@ -81,6 +81,19 @@ class Runtime:
                 for name, value in zip(("aq", "hu", "hg", "hc", "hlg"), dependencies))
             if installed_hash != version["abiHash"]:
                 raise RuntimeError("Installed dependency versions do not match the compositor ABI.")
+        if (self.source.parent / ".git").exists():
+            try:
+                tag = run("git", "-C", str(self.source.parent), "describe", "--tags", "--exact-match", "HEAD")
+            except (OSError, subprocess.CalledProcessError):
+                tag = ""
+            tag_match = re.match(r"v?(\d+)\.(\d+)\.", tag)
+            ver_match = re.match(r"v?(\d+)\.(\d+)\.", version.get("version", ""))
+            if (tag_match and ver_match
+                    and (int(tag_match[1]), int(tag_match[2])) != (int(ver_match[1]), int(ver_match[2]))):
+                raise RuntimeError(
+                    f"Border plugin source ({tag}) does not match Hyprland {version['version']}; "
+                    "update Turbo Pascal to rebuild borders."
+                )
         run("make", "-s", "-C", str(self.source))
         (self.data / "build-hash").write_text(header_hash + "\n")
 

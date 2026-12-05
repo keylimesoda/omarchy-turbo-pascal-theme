@@ -34,8 +34,8 @@ class DesktopFixture:
     def __init__(self, instance):
         self.instance = instance
         self.calls = []
-        self.omarchy_version = "4.0.4-1"
-        self.hyprland_version = "0.56.2"
+        self.omarchy_version = "4.6.0-1"
+        self.hyprland_version = "0.57.2"
         self.plugins = []
         self.fail_enable = False
         self.fail_build = False
@@ -63,7 +63,7 @@ class DesktopFixture:
         if args == ("hyprctl", "version", "-j"):
             return json.dumps({"version": self.hyprland_version})
         if args == ("pkg-config", "--modversion", "hyprland"):
-            return "0.56.2"
+            return "0.57.2"
         if args == ("hyprctl", "plugins", "list", "-j"):
             return json.dumps(self.plugins)
         if args == ("hyprctl", "configerrors"):
@@ -276,11 +276,11 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(installer.read_json(self.instance.shell), DEFAULT)
 
     def test_unsupported_version_refused_before_changes(self):
-        self.desktop.hyprland_version = "0.57.0"
+        self.desktop.hyprland_version = "0.58.0"
         with self.assertRaisesRegex(RuntimeError, "allow-untested"):
             self.instance.install()
         self.assertFalse(self.instance.state_dir.exists())
-        self.desktop.hyprland_version = "0.56.2"
+        self.desktop.hyprland_version = "0.57.2"
         self.desktop.omarchy_version = "5.0.0"
         with self.assertRaisesRegex(RuntimeError, "allow-untested"):
             self.instance.install()
@@ -461,6 +461,13 @@ class InstallerTests(unittest.TestCase):
                 self.assertNotIn("ric.bar/DosUi", text)
                 if 'import "../turbo-pascal.bar/DosUi" as DosUi' in text:
                     self.assertTrue((path / "../turbo-pascal.bar/DosUi").is_dir())
+                for line in text.splitlines():
+                    stripped = line.strip()
+                    if stripped.startswith('import "'):
+                        target = stripped.split('"', 2)[1]
+                        if target.startswith("."):
+                            self.assertTrue((qml.parent / target).exists(),
+                                            f"Broken relative import {target!r} in {qml}")
         self.assertFalse(list(ROOT.rglob("*.so")))
 
     def test_missing_base_theme_instructs_standard_install(self):
@@ -552,10 +559,10 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual((self.instance.current / "theme.name").read_text(), "tokyo-night")
 
     def test_allow_untested_is_explicit_and_selects_matching_source(self):
-        self.desktop.hyprland_version = "0.57.0"
+        self.desktop.hyprland_version = "0.58.0"
         self.instance.allow_untested = True
         self.instance.install()
-        self.assertEqual(self.instance.state["border_source"]["tag"], "v0.57.0")
+        self.assertEqual(self.instance.state["border_source"]["tag"], "v0.58.0")
 
     def test_missing_compiler_does_not_block_focus_or_widgets(self):
         with patch.object(installer.shutil, "which",

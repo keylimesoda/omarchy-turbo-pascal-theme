@@ -88,7 +88,7 @@ printf 'fixture binary\n' > "$FAKE_PLUGIN_DIR/borders-plus-plus.so"
             **os.environ, "HOME": str(self.home),
             "PATH": f"{self.bin}:{os.environ['PATH']}",
             "HYPRLAND_INSTANCE_SIGNATURE": "fixture-session",
-            "FAKE_VERSION": "0.56.2", "FAKE_COMMIT": "fixture",
+            "FAKE_VERSION": "0.57.2", "FAKE_COMMIT": "fixture",
             "FAKE_ABI": "fixture_aq_0.15_hu_0.14_hg_0.5_hc_0.1_hlg_0.6",
             "FAKE_HEADERS": "fixture_aq_0.15_hu_0.14_hg_0.5_hc_0.1_hlg_0.6",
             "FAKE_DEPS": "0.15.0\n0.14.1\n0.5.1\n0.1.13\n0.6.8",
@@ -225,10 +225,20 @@ printf 'fixture binary\n' > "$FAKE_PLUGIN_DIR/borders-plus-plus.so"
 
     def test_explicit_unload_works_after_upgrade(self):
         self.set_loaded(own=True)
-        self.env["FAKE_VERSION"] = "0.57.0"
+        self.env["FAKE_VERSION"] = "0.58.0"
         result = self.invoke("--unload")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("plugin unload", self.commands())
+
+    def test_border_source_minor_mismatch_reports_update_needed(self):
+        (self.data / "hyprland-plugins/.git").mkdir(parents=True)
+        self.command("git", 'printf "v0.56.0\\n"')
+        result = self.invoke()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Border plugin source (v0.56.0) does not match Hyprland 0.57.2", result.stderr)
+        self.assertEqual(self.status()["active"], ["focus effects"])
+        self.assertNotIn("make\n", self.commands())
+        self.assertNotIn("plugin load", self.commands())
 
     def test_zero_exit_textual_load_error_is_reported(self):
         self.env["FAKE_LOAD_ERROR"] = "1"

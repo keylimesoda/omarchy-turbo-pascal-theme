@@ -18,8 +18,8 @@ from gtk import THEME as GTK_THEME, SCHEMA as GTK_SCHEMA, Gtk4Theme
 
 PACKAGE = Path(__file__).resolve().parent.parent
 UPSTREAM = "https://github.com/hyprwm/hyprland-plugins.git"
-UPSTREAM_TAG = "v0.56.0"
-UPSTREAM_COMMIT = "7644cecdb947060682891a0db2a0cdc5c0b9e704"
+UPSTREAM_TAG = "v0.57.0"
+UPSTREAM_COMMIT = "d2427d4d15b36df40468f5a58bbd67cdba19835d"
 MODULES = (
     "menu", "monitor", "audio", "bluetooth", "network",
     "power", "clock", "agents", "weather", "tray",
@@ -194,7 +194,7 @@ class Installer:
         self.compositor = read_json_text(run("hyprctl", "version", "-j", capture=True))
         match = re.match(r"v?(\d+)\.(\d+)\.", self.compositor["version"])
         known = (version.startswith("4.") and match
-                 and (0, 52) <= (int(match[1]), int(match[2])) <= (0, 56))
+                 and (0, 52) <= (int(match[1]), int(match[2])) <= (0, 57))
         if not known and not self.allow_untested:
             raise RuntimeError(
                 f"Untested Omarchy/Hyprland: {version}/{self.compositor['version']}. "
@@ -277,8 +277,15 @@ class Installer:
             if not shutil.which("omarchy-shell"):
                 raise RuntimeError("Omarchy shell plugin support is unavailable")
             wait_shell()
-            config = self.effective_config()
-            catalog = read_json_text(run("omarchy-shell", "shell", "listPlugins", capture=True))
+            for attempt in range(5):
+                try:
+                    config = self.effective_config()
+                    catalog = read_json_text(run("omarchy-shell", "shell", "listPlugins", capture=True))
+                    break
+                except subprocess.CalledProcessError:
+                    if attempt == 4:
+                        raise
+                    time.sleep(0.5)
             if not isinstance(catalog, list):
                 raise RuntimeError("The shell plugin catalog is unavailable.")
         except (RuntimeError, ValueError, subprocess.CalledProcessError) as error:

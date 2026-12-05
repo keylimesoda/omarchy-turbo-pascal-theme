@@ -5,7 +5,7 @@ inspired by Turbo Pascal's DOS IDE.
 
 ![Turbo Pascal theme with terminals, a browser and a gray battery panel](docs/in-use.png)
 
-Version **2.0.0** · [Changes](CHANGELOG.md)
+Version **2.1.0** · [Changes](CHANGELOG.md)
 
 ## Install
 
@@ -33,7 +33,7 @@ Omarchy load our Lua entry point, which starts the extras setup. It also removes
 this copy from `omarchy theme update`; use the update steps below.
 
 **Full styling requires Omarchy's Lua configuration**, tested with Omarchy
-4.0.4-1 and Hyprland 0.56.2 on x86_64 in an omabox desktop. Base colors remain
+4.6.0-1 and Hyprland 0.57.2 on x86_64. Base colors remain
 available without Lua. Python 3 is required for extras. Only double window
 borders require Git, make, g++, pkg-config and matching Hyprland development
 headers. Missing tools or an incompatible border build skip that feature.
@@ -117,9 +117,9 @@ the `--enable` command above to retry. It also retries previously skipped extras
 when their missing prerequisites become available.
 
 The border plugin is built locally from the official
-[borders-plus-plus](https://github.com/hyprwm/hyprland-plugins/tree/v0.56.0/borders-plus-plus)
-source, with our focused-window patch. The 0.56 source is pinned to commit
-`7644cecdb947060682891a0db2a0cdc5c0b9e704`. Compositor and header/dependency ABI
+[borders-plus-plus](https://github.com/hyprwm/hyprland-plugins/tree/v0.57.0/borders-plus-plus)
+source, with our focused-window patch. The 0.57 source is pinned to commit
+`d2427d4d15b36df40468f5a58bbd67cdba19835d`. Compositor and header/dependency ABI
 checks stay enabled; no precompiled plugin is shipped. Unsupported upgrades can
 skip borders while the other styling remains available.
 
@@ -235,7 +235,7 @@ The pipe portrait uses the exact text supplied by the user. The underlying
 Dobbshead image has a [rights notice from the SubGenius Foundation](https://www.subgenius.com/trademark.htm);
 the archive's general statement does not settle those rights.
 
-Shell clones are adapted from Omarchy 4.0.4 and retain Omarchy's
+Shell clones are adapted from Omarchy 4.6.0 and retain Omarchy's
 MIT license in [`licenses/omarchy-MIT.txt`](licenses/omarchy-MIT.txt).
 The Hyprland plugin is BSD-3-Clause; its notice is included in
 [`licenses/hyprland-plugins-BSD-3-Clause.txt`](licenses/hyprland-plugins-BSD-3-Clause.txt).

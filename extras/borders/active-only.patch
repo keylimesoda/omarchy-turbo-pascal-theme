@@ -1,16 +1,16 @@
-diff --git a/borders-plus-plus/borderDeco.cpp b/borders-plus-plus/borderDeco.cpp
-index dc361eb..e215929 100644
---- a/borders-plus-plus/borderDeco.cpp
-+++ b/borders-plus-plus/borderDeco.cpp
-@@ -4,6 +4,7 @@
- 
+diff --git i/borders-plus-plus/borderDeco.cpp w/borders-plus-plus/borderDeco.cpp
+index 6e85375..b95429e 100644
+--- i/borders-plus-plus/borderDeco.cpp
++++ w/borders-plus-plus/borderDeco.cpp
+@@ -5,6 +5,7 @@
  #include <hyprland/src/Compositor.hpp>
- #include <hyprland/src/desktop/view/Window.hpp>
+ #include <hyprland/src/desktop/view/window/Window.hpp>
+ #include <hyprland/src/desktop/view/window/WindowPresentation.hpp>
 +#include <hyprland/src/desktop/state/FocusState.hpp>
  #include <hyprland/src/render/Renderer.hpp>
  #include <hyprutils/memory/Casts.hpp>
  using namespace Hyprutils::Memory;
-@@ -70,6 +71,8 @@ void CBordersPlusPlus::draw(PHLMONITOR pMonitor, const float& a) {
+@@ -75,6 +76,8 @@ void CBordersPlusPlus::draw(Render::CRenderContext& ctx, PHLMONITOR pMonitor, fl
  
      if (!PWINDOW->m_ruleApplicator->decorate().valueOrDefault())
          return;
@@ -19,10 +19,10 @@ index dc361eb..e215929 100644
  
      CBorderPPPassElement::SBorderPPData data;
      data.deco = this;
-diff --git a/borders-plus-plus/globals.hpp b/borders-plus-plus/globals.hpp
+diff --git i/borders-plus-plus/globals.hpp w/borders-plus-plus/globals.hpp
 index 8c2c707..d238fc7 100644
---- a/borders-plus-plus/globals.hpp
-+++ b/borders-plus-plus/globals.hpp
+--- i/borders-plus-plus/globals.hpp
++++ w/borders-plus-plus/globals.hpp
 @@ -12,6 +12,7 @@ inline HANDLE PHANDLE = nullptr;
  struct SVars {
      SP<Config::Values::CIntValue>                  addBorders;
@@ -31,19 +31,19 @@ index 8c2c707..d238fc7 100644
      std::array<SP<Config::Values::CColorValue>, 9> borderColors;
      std::array<SP<Config::Values::CIntValue>, 9>   borderSizes;
  };
-diff --git a/borders-plus-plus/main.cpp b/borders-plus-plus/main.cpp
-index bae756c..b94a36e 100644
---- a/borders-plus-plus/main.cpp
-+++ b/borders-plus-plus/main.cpp
-@@ -7,6 +7,7 @@
- #include <hyprland/src/Compositor.hpp>
- #include <hyprland/src/desktop/view/Window.hpp>
+diff --git i/borders-plus-plus/main.cpp w/borders-plus-plus/main.cpp
+index 9f17628..e89444e 100644
+--- i/borders-plus-plus/main.cpp
++++ w/borders-plus-plus/main.cpp
+@@ -8,6 +8,7 @@
+ #include <hyprland/src/desktop/view/window/Window.hpp>
+ #include <hyprland/src/desktop/view/window/WindowPresentation.hpp>
  #include <hyprland/src/desktop/state/WindowState.hpp>
 +#include <hyprland/src/desktop/state/FocusState.hpp>
  #include <hyprland/src/config/ConfigManager.hpp>
  #include <hyprland/src/render/Renderer.hpp>
  #include <hyprland/src/event/EventBus.hpp>
-@@ -41,9 +42,11 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
+@@ -42,9 +43,11 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
      vars.addBorders =
          makeShared<Config::Values::CIntValue>("plugin:borders-plus-plus:add_borders", "How many extra borders to draw", 1, Config::Values::SIntValueOptions{.min = 0, .max = 9});
      vars.naturalRounding = makeShared<Config::Values::CBoolValue>("plugin:borders-plus-plus:natural_rounding", "Use the window's original rounding", true);
@@ -55,7 +55,7 @@ index bae756c..b94a36e 100644
  
      static std::array<std::string, 9> borderColorNames;
      static std::array<std::string, 9> borderSizeNames;
-@@ -62,6 +65,18 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
+@@ -63,6 +66,18 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
      HyprlandAPI::reloadConfig();
  
      static auto P = Event::bus()->m_events.window.open.listen([&](PHLWINDOW w) { onNewWindow(w); });
@@ -65,7 +65,7 @@ index bae756c..b94a36e 100644
 +        for (const auto& window : Desktop::windowState()->windows()) {
 +            if (!validMapped(window) || window->isHidden())
 +                continue;
-+            for (const auto& decoration : window->m_windowDecorations) {
++            for (const auto& decoration : window->presentation().decorations()) {
 +                if (decoration->getDisplayName() == "Borders++")
 +                    decoration->damageEntire();
 +            }

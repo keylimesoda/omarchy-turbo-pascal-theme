@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 PopupWindow {
@@ -14,11 +15,11 @@ PopupWindow {
   property int padding: Style.spacing.popupPadding
   property int contentWidth: Style.space(280)
   property int contentHeight: Style.space(200)
-  property color borderColor: Color.popups.border
-  property var borderSpec: Border.localOrSurfaceSpec("popups", "border", borderColor, Color.popups.border, Math.max(1, Style.space(2)))
+  property color borderColor: Commons.Color.popups.border
+  property var borderSpec: Border.localOrSurfaceSpec("popups", "border", borderColor, Commons.Color.popups.border, Math.max(1, Style.space(2)))
   property bool open: false
-  readonly property int shadowOffset: Style.space(Number(Color.pick("popups.shadow-offset", "0")))
   property bool centerOnBar: false
+  readonly property int shadowOffset: Style.space(Number(Commons.Color.pick("popups.shadow-offset", "0")))
   // "click" — uses HyprlandFocusGrab so clicking outside dismisses the popup.
   // "hover" — passive overlay; the owning widget controls open via hover.
   property string triggerMode: "click"
@@ -29,13 +30,16 @@ PopupWindow {
   readonly property bool containsMouse: cardHover.hovered
   readonly property real screenW: popupScreen ? popupScreen.width : 0
   readonly property real screenH: popupScreen ? popupScreen.height : 0
-  readonly property real barW: anchorWindow ? anchorWindow.width : 0
-  readonly property real barH: anchorWindow ? anchorWindow.height : 0
+  // Thickness of the painted bar strip on this screen, notch floor
+  // included. The bar window's size trails the strip while it settles into
+  // a new edge or thickness, so the window can lag the bar.
+  readonly property real barThickness: !bar ? 0
+    : (typeof bar.barSizeFor === "function" && popupScreen ? bar.barSizeFor(popupScreen.name) : bar.barSize)
   readonly property real availableCardWidth: screenW > 0
-    ? Math.max(120, screenW - ((bar && (bar.position === "left" || bar.position === "right")) ? barW : 0) - root.margin * 2)
+    ? Math.max(120, screenW - ((bar && (bar.position === "left" || bar.position === "right")) ? barThickness : 0) - root.margin * 2)
     : 0
   readonly property real availableCardHeight: screenH > 0
-    ? Math.max(120, screenH - ((bar && (bar.position === "top" || bar.position === "bottom")) ? barH : 0) - root.margin * 2)
+    ? Math.max(120, screenH - ((bar && (bar.position === "top" || bar.position === "bottom")) ? barThickness : 0) - root.margin * 2)
     : 0
   readonly property real verticalContentInset: padding * 2 + Border.top(borderSpec) + Border.bottom(borderSpec)
 
@@ -68,6 +72,9 @@ PopupWindow {
 
   visible: open || card.opacity > 0
   color: "transparent"
+  // A closing card stays mapped until its fade ends; it must not take clicks
+  // meant for the bar underneath while it does.
+  mask: Region { item: root.open ? card : null }
   implicitWidth: contentWidth + shadowOffset
   implicitHeight: contentHeight + shadowOffset
 
@@ -88,7 +95,6 @@ PopupWindow {
   }
 
   anchor {
-    id: popupAnchor
     window: anchorItem ? anchorItem.QsWindow.window : null
     adjustment: PopupAdjustment.Slide
     edges: Edges.Top | Edges.Left
@@ -123,16 +129,22 @@ PopupWindow {
         var cy = 0;
         if (root.bar.position === "top" || root.bar.position === "bottom") {
           cx = window.width / 2 - popupWidth / 2
-          cy = root.bar.position === "bottom" ? -popupHeight - root.margin : window.height + root.margin
+          cy = root.bar.position === "bottom"
+            ? window.height - root.barThickness - popupHeight - root.margin
+            : root.barThickness + root.margin
           cx = Math.max(root.margin, Math.min(cx, window.width - popupWidth - root.margin))
         } else {
-          cx = root.bar.position === "left" ? window.width + root.margin : -popupWidth - root.margin
+          cx = root.bar.position === "left"
+            ? root.barThickness + root.margin
+            : window.width - root.barThickness - popupWidth - root.margin
           cy = window.height / 2 - popupHeight / 2
           cy = Math.max(root.margin, Math.min(cy, window.height - popupHeight - root.margin))
         }
 
-        popupAnchor.rect.x = Math.round(cx)
-        popupAnchor.rect.y = Math.round(cy)
+        // qmllint disable unresolved-type
+        root.anchor.rect.x = Math.round(cx)
+        root.anchor.rect.y = Math.round(cy)
+        // qmllint enable unresolved-type
         return
       }
 
@@ -144,8 +156,10 @@ PopupWindow {
         point.y = Math.max(root.margin, Math.min(point.y, window.height - popupHeight - root.margin))
       }
 
-      popupAnchor.rect.x = Math.round(point.x)
-      popupAnchor.rect.y = Math.round(point.y)
+      // qmllint disable unresolved-type
+      root.anchor.rect.x = Math.round(point.x)
+      root.anchor.rect.y = Math.round(point.y)
+      // qmllint enable unresolved-type
     }
   }
 
@@ -154,8 +168,11 @@ PopupWindow {
     y: root.shadowOffset
     width: card.width
     height: card.height
-    color: Color.pick("popups.shadow-color", "transparent")
+    radius: card.radius
+    color: Commons.Color.pick("popups.shadow-color", "transparent")
     opacity: card.opacity
+    scale: card.scale
+    transformOrigin: card.transformOrigin
   }
 
   BorderSurface {
@@ -163,22 +180,34 @@ PopupWindow {
     anchors.fill: parent
     anchors.rightMargin: root.shadowOffset
     anchors.bottomMargin: root.shadowOffset
-    color: Color.popups.background
+    color: Commons.Color.popups.background
     borderSpec: root.borderSpec
     padding: root.padding
     radius: Style.cornerRadius
-    opacity: root.open ? 1.0 : 0
 
-    Behavior on opacity {
-      NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
+    // Grows out of the bar from just under full size as it fades in, as the
+    // keyboard panels do, and goes in two thirds of the time.
+    property real shown: root.open ? 1 : 0
+    Behavior on shown {
+      id: showing
+      NumberAnimation {
+        duration: Style.duration(showing.targetValue > 0 ? 180 : 120)
+        easing.type: Easing.Bezier
+        easing.bezierCurve: Style.easeOut
+      }
     }
+    opacity: shown
+    scale: 0.97 + 0.03 * shown
+    transformOrigin: !root.bar || root.bar.position === "top" ? Item.Top
+      : root.bar.position === "bottom" ? Item.Bottom
+      : root.bar.position === "left" ? Item.Left : Item.Right
 
     Rectangle {
       anchors.fill: parent
-      anchors.margins: card.borderLeft + Number(Color.pick("popups.inner-border-gap", "1"))
-      visible: Color.pick("popups.inner-border", "") !== ""
+      anchors.margins: card.borderLeft + Number(Commons.Color.pick("popups.inner-border-gap", "1"))
+      visible: Commons.Color.pick("popups.inner-border", "") !== ""
       color: "transparent"
-      border.color: Color.pick("popups.inner-border", "transparent")
+      border.color: Commons.Color.pick("popups.inner-border", "transparent")
       border.width: 1
       radius: Math.max(0, card.radius - anchors.margins)
     }
@@ -186,6 +215,10 @@ PopupWindow {
     Item {
       id: contentHolder
       anchors.fill: parent
+      // Right-to-left languages read the card mirrored; the card itself
+      // stays where the bar puts it.
+      LayoutMirroring.enabled: Commons.I18n.rightToLeft
+      LayoutMirroring.childrenInherit: true
       anchors.topMargin: card.contentTopInset
       anchors.rightMargin: card.contentRightInset
       anchors.bottomMargin: card.contentBottomInset

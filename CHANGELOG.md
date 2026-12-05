@@ -1,5 +1,28 @@
 # Changes
 
+## 2.1.0
+
+Update companion extras for Omarchy 4.6 and Hyprland 0.57.
+
+- Update the focused-window `borders-plus-plus` patch and pinned upstream
+  source to `hyprland-plugins` `v0.57.0` (`d2427d4d15b36df40468f5a58bbd67cdba19835d`),
+  and accept Hyprland `0.57.x` in preflight checks.
+- Report a clear update hint when an existing `hyprland-plugins` checkout does
+  not match the running Hyprland minor version instead of failing inside `make`.
+- Rebase the shared `DosUi` components and all ten optional shell widget clones
+  onto Omarchy 4.6.0 (picking up new agent providers/collectors, menu
+  keybindings/i18n/multi-select, clock `WallClock`, RTL support, and updated
+  panel animations and button controls), vendoring standalone `TailscaleIcon`
+  and `ReorderModel` helpers inside `turbo-pascal.agents` so cloned widgets have
+  no broken cross-plugin relative imports.
+- Retry shell IPC queries briefly during widget planning so automatic updates
+  wait for `omarchy-shell` to finish starting after a restart.
+
+Validation: 133 unit tests, bash syntax checks, `git diff --check`, and
+`omarchy-plugin-validate` on all eleven bundled plugins passed on Omarchy
+4.6.0-1 and Hyprland 0.57.2, x86_64, along with a live local activation
+verifying `borders-plus-plus` compilation, loading, and GTK3/GTK4 styling.
+
 ## 2.0.0
 
 Full styling now starts automatically after you remove the installed theme's

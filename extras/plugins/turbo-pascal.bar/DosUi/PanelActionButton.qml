@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 // Small (22×22 by default) icon button used at the right edge of panel rows
@@ -29,19 +30,26 @@ BorderSurface {
   id: root
 
   property string iconText: ""
+  // An app's own icon in place of the glyph, when it has one.
+  property string iconSource: ""
   property string tooltipText: ""
-  property color foreground: Color.foreground
+  property color foreground: Commons.Color.foreground
   property color hoverColor: foreground
-  readonly property bool widgetPalette: Color.pick("popups.button-background", "") !== ""
-  readonly property color widgetText: Color.pick("popups.button-text", root.foreground)
-  readonly property color widgetBackground: Color.pick("popups.button-background", "transparent")
+  readonly property bool widgetPalette: Commons.Color.pick("popups.button-background", "") !== ""
+  readonly property color widgetText: Commons.Color.pick("popups.button-text", root.foreground)
+  readonly property color widgetBackground: Commons.Color.pick("popups.button-background", "transparent")
   property string fontFamily: Style.font.family
   property real fontSize: Style.font.icon
-  property real size: Math.max(Style.space(22), fontSize + Style.spacing.sm * 2)
+  // Whole and odd, so an icon glyph (usually an odd number of pixels wide)
+  // has the same space on both sides instead of one pixel more on one side.
+  property real size: Math.round(Math.max(Style.space(22), fontSize + Style.spacing.sm * 2)) | 1
 
   property bool focusable: false
   property bool hasCursor: false
   property bool bordered: false
+  // Lit by an accent outline and glyph instead of a fill, as the agents
+  // panel's buttons are.
+  property bool outlined: false
 
   signal clicked()
   signal hovered(bool isHovered)
@@ -59,42 +67,59 @@ BorderSurface {
   readonly property bool _hot: (mouse.containsMouse || root.hasCursor) && root.enabled
   readonly property var _borderSpec: _showFocusRing
     ? Border.controlSpec("focus", hoverColor, hoverColor)
-    : (_hot && bordered
+    : (_hot && outlined
+      ? Border.controlSpec("hover-cursor", Commons.Color.accent, Commons.Color.accent)
+    : _hot && bordered
       ? Border.controlSpec("hover-cursor", hoverColor, hoverColor)
-      : (bordered ? Border.controlSpec("normal", foreground, Color.accent) : Border.none()))
+      : (bordered ? Border.controlSpec("normal", foreground, Commons.Color.accent) : Border.none()))
 
   color: widgetPalette
     ? (_hot && hoverColor !== foreground ? hoverColor
-      : _showFocusRing || _hot ? Color.pick("popups.button-hover-background", widgetBackground)
+      : _showFocusRing || _hot ? Commons.Color.pick("popups.button-hover-background", widgetBackground)
       : widgetBackground)
     : _showFocusRing
     ? Style.focusFillFor(hoverColor, hoverColor)
-    : (_hot
+    : (_hot && !outlined
       ? Style.hoverFillFor(hoverColor, hoverColor)
       : "transparent")
   borderSpec: widgetPalette ? Border.none() : _borderSpec
 
-  Behavior on color { ColorAnimation { duration: 60 } }
+  Behavior on color { ColorAnimation { duration: Style.duration(60) } }
 
   Rectangle {
-    x: Style.space(Number(Color.pick("popups.button-shadow-offset", "0")))
+    x: Style.space(Number(Commons.Color.pick("popups.button-shadow-offset", "0")))
     y: x
     z: -1
     width: root.width
     height: root.height
     radius: root.radius
     visible: root.widgetPalette && x > 0
-    color: Color.pick("popups.button-shadow-color", "transparent")
+    color: Commons.Color.pick("popups.button-shadow-color", "transparent")
+  }
+
+  Image {
+    visible: root.iconSource !== ""
+    anchors.centerIn: parent
+    width: Math.round(root.fontSize * 1.15)
+    height: width
+    sourceSize: Qt.size(width * 2, height * 2)
+    source: root.iconSource
+    fillMode: Image.PreserveAspectFit
+    smooth: true
+    opacity: root.enabled ? 1 : 0.5
   }
 
   Text {
+    visible: root.iconSource === ""
     textFormat: Text.PlainText
-    anchors.centerIn: parent
+    // Snap to whole pixels so the glyph doesn't round away from the fill's center.
+    x: Math.round((root.width - width) / 2)
+    y: Math.round((root.height - height) / 2)
     text: root.iconText
     color: root.widgetPalette
       ? (root.enabled ? root.widgetText : Qt.darker(root.widgetText, 2.0))
       : root.enabled
-      ? (root._hot ? root.hoverColor : root.foreground)
+      ? (root._hot ? (root.outlined ? Commons.Color.accent : root.hoverColor) : root.foreground)
       : Qt.darker(root.foreground, 2.0)
     font.family: root.fontFamily
     font.pixelSize: root.fontSize
